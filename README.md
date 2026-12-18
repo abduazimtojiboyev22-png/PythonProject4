@@ -12,6 +12,8 @@ python main.py
 
 Brauzerda `http://127.0.0.1:8000` ni oching. Birinchi ishga tushishda `navroz.db` yaratiladi, sxema migratsiyalari qo‘llanadi va zal/menyu ma’lumotlari seed qilinadi. Admin panel lokal ishga tushadigan prototip; login/rol nazorati hozircha mavjud emas.
 
+Admin kirish: `http://127.0.0.1:8000/login`. Lokal sinov login-paroli: `admin` / `navroz2026`. Ishga tushirishdan oldin `NAVROZ_ADMIN_USER` va `NAVROZ_ADMIN_PASSWORD` muhit o‘zgaruvchilari orqali ularni almashtiring. Sessiya cookie’si `HttpOnly` va `SameSite=Strict`; server qayta ishga tushganda sessiyalar tugaydi.
+
 Testlarni bajarish:
 
 ```bash
