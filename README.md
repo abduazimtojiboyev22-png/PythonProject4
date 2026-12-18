@@ -36,6 +36,8 @@ Yangi sxemaga ega bo‘lmagan eski `navroz.db` fayli aniqlansa, avvalgi bronlar 
 
 ## Bajarilgan talablar
 
+Loyiha doirasi va texnik topshiriq: [TZ.md](TZ.md).
+
 - Har zal uchun oylik band/bo‘sh kalendar; bir sana va bitta zalga bir faol bron (SQLite partial unique index bilan).
 - Bron tadbirdan kamida 30 kun oldin; sig‘imdan ortiq mehmon soni rad etiladi.
 - Jami narx menyu narxi × mehmonlar soni; bron paytida 50% zaklad yozuvi yaratiladi.
