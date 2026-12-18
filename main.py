@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
-import calendar, hmac, os, secrets
+import calendar, hmac, os, secrets, threading, time
 import booking
 
 ADMIN_USER=os.environ.get('NAVROZ_ADMIN_USER','admin')
@@ -42,6 +42,7 @@ class Handler(BaseHTTPRequestHandler):
     def send_page(self,text):
         data=text.encode(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
     def do_GET(self):
+        booking.expire_bookings()
         if self.path=='/logout':
             token=self.cookies().get('navroz_session'); SESSIONS.pop(token,None)
             self.send_response(303); self.send_header('Location','/login'); self.send_header('Set-Cookie','navroz_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'); self.end_headers(); return
@@ -58,6 +59,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError: pass
         self.send_page(render(month=month,user=user))
     def do_POST(self):
+        booking.expire_bookings()
         data=parse_qs(self.rfile.read(int(self.headers.get('Content-Length',0))).decode()); v=lambda k:data.get(k,[''])[0].strip()
         if self.path=='/register':
             try:
@@ -131,4 +133,11 @@ if __name__=='__main__':
         booking.create_user(ADMIN_USER,ADMIN_PASSWORD,'admin')
     elif admin['role']!='admin':
         raise RuntimeError('NAVROZ_ADMIN_USER mijoz loginiga to‘g‘ri kelib qoldi; boshqa admin login belgilang')
+    booking.expire_bookings()
+    def expiry_worker():
+        while True:
+            time.sleep(60)
+            try: booking.expire_bookings()
+            except Exception as error: print(f'Avtomatik bron tekshiruvi xatosi: {error}')
+    threading.Thread(target=expiry_worker,daemon=True).start()
     print('Navro‘z tizimi: http://127.0.0.1:8000/login'); ThreadingHTTPServer(('127.0.0.1',8000),Handler).serve_forever()

@@ -38,4 +38,14 @@ class BookingWorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'30 kun'):
             booking.book('A','1',(date.today()+timedelta(days=29)).isoformat(),'Katta zal','Standart',10,path=self.path)
 
+    def test_past_event_is_auto_cancelled_and_refunded(self):
+        bid=booking.book('Dilshod','+998901010101',self.event,'Katta zal','Standart',80,path=self.path)
+        after_event=date.fromisoformat(self.event)+timedelta(days=1)
+        self.assertEqual(booking.expire_bookings(self.path,today=after_event),(1,1))
+        with booking.connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT status FROM bookings WHERE id=?',(bid,)).fetchone()[0],'cancelled')
+            payments=db.execute('SELECT kind,amount FROM payments WHERE booking_id=? ORDER BY id',(bid,)).fetchall()
+            self.assertEqual([(p['kind'],p['amount']) for p in payments],[('deposit',6_000_000),('refund',6_000_000)])
+        self.assertEqual(booking.expire_bookings(self.path,today=after_event),(0,0))
+
 if __name__=='__main__': unittest.main()

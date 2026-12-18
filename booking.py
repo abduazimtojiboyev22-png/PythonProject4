@@ -110,3 +110,19 @@ def cancel_booking(booking_id,path=None):
         db.execute("UPDATE bookings SET status='cancelled' WHERE id=?",(booking_id,))
         if paid: db.execute("INSERT INTO payments(booking_id,kind,amount,note) VALUES(?,'refund',?,'Bekor qilingandagi to‘liq qaytarim')",(booking_id,paid))
         return paid
+
+def expire_bookings(path=None,today=None):
+    """O'tgan tadbir kunidagi faol bronlarni bekor qilib, to'lovni qaytarimda qayd etadi."""
+    path=path or DB_PATH
+    today=today or date.today()
+    with connect(path) as db:
+        expired=db.execute("SELECT id FROM bookings WHERE status='reserved' AND event_date<?",(today.isoformat(),)).fetchall()
+        refunded=0
+        for item in expired:
+            bid=item['id']
+            paid=db.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE booking_id=? AND kind IN ('deposit','balance')",(bid,)).fetchone()[0]
+            db.execute("UPDATE bookings SET status='cancelled' WHERE id=?",(bid,))
+            if paid:
+                db.execute("INSERT INTO payments(booking_id,kind,amount,note) VALUES(?,'refund',?,'Avtomatik qaytarim: tadbir sanasi o‘tgan')",(bid,paid))
+                refunded+=1
+        return len(expired),refunded
