@@ -4,12 +4,16 @@ import unittest
 from datetime import date, timedelta
 
 import booking
+import main
 
 class BookingWorkflowTests(unittest.TestCase):
     def setUp(self):
+        self.old_db_path=booking.DB_PATH
         fd,self.path=tempfile.mkstemp(suffix='.db'); os.close(fd); booking.migrate(self.path)
         self.event=(date.today()+timedelta(days=45)).isoformat()
-    def tearDown(self): os.unlink(self.path)
+    def tearDown(self):
+        booking.DB_PATH=self.old_db_path
+        os.unlink(self.path)
 
     def test_booking_to_post_event_balance(self):
         bid=booking.book('Ali Valiyev','+998901234567',self.event,'Katta zal','Premium',200,path=self.path)
@@ -47,5 +51,22 @@ class BookingWorkflowTests(unittest.TestCase):
             payments=db.execute('SELECT kind,amount FROM payments WHERE booking_id=? ORDER BY id',(bid,)).fetchall()
             self.assertEqual([(p['kind'],p['amount']) for p in payments],[('deposit',6_000_000),('refund',6_000_000)])
         self.assertEqual(booking.expire_bookings(self.path,today=after_event),(0,0))
+
+    def test_admin_sees_all_customer_orders_but_customers_see_only_their_own(self):
+        booking.create_user('customer_a','CustomerPass123',path=self.path)
+        booking.create_user('customer_b','CustomerPass456',path=self.path)
+        with booking.connect(self.path) as db:
+            user_a=db.execute("SELECT id FROM users WHERE username='customer_a'").fetchone()['id']
+            user_b=db.execute("SELECT id FROM users WHERE username='customer_b'").fetchone()['id']
+        booking.DB_PATH=self.path
+        booking.book('customer_a','+998900000001',self.event,'Katta zal','Standart',40,path=self.path,user_id=user_a)
+        other_day=(date.fromisoformat(self.event)+timedelta(days=1)).isoformat()
+        booking.book('customer_b','+998900000002',other_day,'Kichik zal','Premium',50,path=self.path,user_id=user_b)
+        admin_page=main.render(user={'id':99,'username':'admin','role':'admin'})
+        a_page=main.render(user={'id':user_a,'username':'customer_a','role':'customer'})
+        b_page=main.render(user={'id':user_b,'username':'customer_b','role':'customer'})
+        self.assertIn('+998900000001',admin_page); self.assertIn('+998900000002',admin_page)
+        self.assertIn('+998900000001',a_page); self.assertNotIn('+998900000002',a_page)
+        self.assertIn('+998900000002',b_page); self.assertNotIn('+998900000001',b_page)
 
 if __name__=='__main__': unittest.main()
