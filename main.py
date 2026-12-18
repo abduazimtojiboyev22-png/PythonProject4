@@ -14,11 +14,11 @@ def render(message='', month=None):
     with booking.connect() as db:
         rows=db.execute("SELECT b.*,r.name room,m.name menu FROM bookings b JOIN rooms r ON r.id=b.room_id JOIN menus m ON m.id=b.menu_id ORDER BY event_date,id").fetchall()
         rooms=db.execute('SELECT * FROM rooms WHERE active=1').fetchall(); menus=db.execute('SELECT * FROM menus WHERE active=1').fetchall()
-    busy={(b['event_date'],b['room']) for b in rows if b['status'] in ('reserved','completed')}
+    busy={(b['event_date'],b['room']):b for b in rows if b['status'] in ('reserved','completed')}
     cals=''
     for r in rooms:
         weeks=calendar.Calendar(0).monthdatescalendar(month.year,month.month)
-        body=''.join('<tr>'+''.join(f"<td class='{'muted' if d.month!=month.month else ''} {'busy' if (d.isoformat(),r['name']) in busy else 'free'}'>{d.day}<small>{'Band' if (d.isoformat(),r['name']) in busy else ('Bo‘sh' if d.month==month.month else '')}</small></td>" for d in w)+'</tr>' for w in weeks)
+        body=''.join('<tr>'+''.join(f"<td title='{d:%Y-%m-%d}{' · '+escape(busy[(d.isoformat(),r['name'])]['customer']) if (d.isoformat(),r['name']) in busy else ''}' class='{'muted' if d.month!=month.month else ''} {'busy' if (d.isoformat(),r['name']) in busy else 'free'}'><strong>{d.day}</strong><small>{('Bron · '+escape(busy[(d.isoformat(),r['name'])]['customer'][:12])) if (d.isoformat(),r['name']) in busy else ('Bo‘sh' if d.month==month.month else '')}</small></td>" for d in w)+'</tr>' for w in weeks)
         cals+=f"<article class='card'><h3>{escape(r['name'])} <small>· {r['capacity']} kishilik</small></h3><table><tr>{''.join(f'<th>{x}</th>' for x in 'Du Se Cho Pa Ju Sha Ya'.split())}</tr>{body}</table></article>"
     status_labels={'reserved':'Kutilmoqda','completed':'Yakunlangan','cancelled':'Bekor qilingan'}
     bookings=''.join(f"<tr><td>{b['event_date']}</td><td>{escape(b['room'])}</td><td>{escape(b['customer'])}<small>{escape(b['phone'])}</small></td><td>{b['guests']}</td><td>{escape(b['menu'])}</td><td class=amount>{money(b['total_amount'])}</td><td class=amount>{money(b['deposit_required'])}</td><td><span class='status {b['status']}'>{status_labels[b['status']]}</span></td><td class=actions>{'<form method=post action=/balance><input type=hidden name=id value='+str(b['id'])+'><button>Qoldiqni olish</button></form><form method=post action=/cancel><input type=hidden name=id value='+str(b['id'])+'><button class=cancel>Bekor qilish</button></form>' if b['status']=='reserved' else '—'}</td></tr>" for b in rows) or '<tr><td colspan=9>Bronlar hozircha yo‘q</td></tr>'
